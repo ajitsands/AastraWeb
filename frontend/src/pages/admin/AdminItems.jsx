@@ -210,6 +210,7 @@ export default function AdminItems() {
     try {
       const res = await api.uploadImage(file);
       const nextType = form.images.length === 0 ? 'photo' : 'drawing';
+      const pdfCount = form.images.filter((im) => im.show_in_pdf !== false).length;
       setForm((f) => ({
         ...f,
         images: [
@@ -218,6 +219,7 @@ export default function AdminItems() {
             url: res.url,
             caption: nextType === 'photo' ? 'Product View' : 'Technical Drawing',
             type: nextType,
+            show_in_pdf: pdfCount < 3,
           },
         ],
       }));
@@ -908,16 +910,21 @@ export default function AdminItems() {
             </div>
           </div>
 
-          {/* Product Photos & Technical Drawings (1 to 6 Max) */}
+          {/* Product Photos & Technical Drawings (1 to 6 Max, with Include in PDF selector) */}
           <div className="border border-aastra-silver dark:border-neutral-800 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
                   <ImageIcon className="w-4 h-4 text-aastra-gold" /> Product Photos &amp; Technical
-                  Drawings ({form.images.length}/6)
+                  Drawings ({form.images.length}/6 ·{' '}
+                  <span className="text-aastra-gold-dark dark:text-aastra-gold">
+                    {form.images.filter((im) => im.show_in_pdf !== false).length} selected for PDF
+                  </span>
+                  )
                 </h3>
                 <p className="text-[11px] text-aastra-gray">
-                  Upload product views, dimensional CAD drawings, and installation/mounting diagrams.
+                  All uploaded images display on the website. Tick <strong>Include in PDF</strong>{' '}
+                  on the specific images you want to appear in the downloadable PDF datasheet.
                 </p>
               </div>
               {form.images.length < 6 && (
@@ -931,39 +938,65 @@ export default function AdminItems() {
 
             {form.images.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                {form.images.map((img, idx) => (
-                  <div
-                    key={idx}
-                    className="border border-aastra-silver/80 dark:border-neutral-700 p-3 space-y-2 bg-aastra-pearl/40 dark:bg-neutral-900/50 relative"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => removeImage(idx)}
-                      className="absolute top-2 right-2 p-1 bg-white dark:bg-neutral-800 rounded-full text-red-500 shadow"
+                {form.images.map((img, idx) => {
+                  const inPdf = img.show_in_pdf !== false;
+                  return (
+                    <div
+                      key={idx}
+                      className={`border p-3 space-y-2 relative transition ${
+                        inPdf
+                          ? 'border-aastra-gold bg-aastra-gold-tint/30 dark:bg-aastra-gold/10'
+                          : 'border-aastra-silver/80 dark:border-neutral-700 bg-aastra-pearl/40 dark:bg-neutral-900/50'
+                      }`}
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                    <div className="h-24 bg-white border border-aastra-pearl flex items-center justify-center p-2">
-                      <img src={resolveAssetUrl(img.url)} alt="" className="max-h-full max-w-full object-contain" />
+                      <button
+                        type="button"
+                        onClick={() => removeImage(idx)}
+                        className="absolute top-2 right-2 p-1 bg-white dark:bg-neutral-800 rounded-full text-red-500 shadow"
+                        title="Remove image"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                      <div className="h-24 bg-white border border-aastra-pearl flex items-center justify-center p-2 relative">
+                        <img src={resolveAssetUrl(img.url)} alt="" className="max-h-full max-w-full object-contain" />
+                        <span
+                          className={`absolute top-1 left-1 px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
+                            inPdf
+                              ? 'bg-aastra-gold text-black'
+                              : 'bg-neutral-200 text-neutral-600'
+                          }`}
+                        >
+                          {inPdf ? 'Web + PDF' : 'Web Only'}
+                        </span>
+                      </div>
+                      <label className="flex items-center gap-2 text-xs font-medium cursor-pointer pt-0.5">
+                        <input
+                          type="checkbox"
+                          checked={inPdf}
+                          onChange={(e) => updateImageField(idx, 'show_in_pdf', e.target.checked)}
+                          className="accent-aastra-gold"
+                        />
+                        <span>Include in PDF</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={img.caption || ''}
+                        onChange={(e) => updateImageField(idx, 'caption', e.target.value)}
+                        placeholder="Caption (e.g. Product View / Mounting Diagram)"
+                        className="w-full px-2 py-1 text-xs bg-white dark:bg-neutral-800 border border-aastra-silver dark:border-neutral-700"
+                      />
+                      <select
+                        value={img.type || 'photo'}
+                        onChange={(e) => updateImageField(idx, 'type', e.target.value)}
+                        className="w-full px-2 py-1 text-xs bg-white dark:bg-neutral-800 border border-aastra-silver dark:border-neutral-700"
+                      >
+                        <option value="photo">Product Photo</option>
+                        <option value="drawing">Technical Drawing</option>
+                        <option value="mounting">Installation / Mounting Diagram</option>
+                      </select>
                     </div>
-                    <input
-                      type="text"
-                      value={img.caption || ''}
-                      onChange={(e) => updateImageField(idx, 'caption', e.target.value)}
-                      placeholder="Caption (e.g. Product View / Mounting Diagram)"
-                      className="w-full px-2 py-1 text-xs bg-white dark:bg-neutral-800 border border-aastra-silver dark:border-neutral-700"
-                    />
-                    <select
-                      value={img.type || 'photo'}
-                      onChange={(e) => updateImageField(idx, 'type', e.target.value)}
-                      className="w-full px-2 py-1 text-xs bg-white dark:bg-neutral-800 border border-aastra-silver dark:border-neutral-700"
-                    >
-                      <option value="photo">Product Photo</option>
-                      <option value="drawing">Technical Drawing</option>
-                      <option value="mounting">Installation / Mounting Diagram</option>
-                    </select>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

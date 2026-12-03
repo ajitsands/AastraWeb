@@ -370,9 +370,13 @@ export default function CataloguePdfPreview({
     window.print();
   };
 
+  // Helper: only include images selected for PDF (show_in_pdf !== false)
+  const getPdfImages = (item, maxCount = 3) =>
+    (item.images || []).filter((im) => im && im.show_in_pdf !== false).slice(0, maxCount);
+
   // ================= ITEM RENDERERS (All user-entered specs rendered; footnote moved once to page footer) =================
   const renderStandardItem = (item, idx) => {
-    const imgs = (item.images || []).slice(0, 3);
+    const imgs = getPdfImages(item, 3);
     return (
       <div
         key={item.id || idx}
@@ -408,7 +412,7 @@ export default function CataloguePdfPreview({
 
   const renderTechnicalGridItem = (item, idx) => {
     const td = item.template_data || {};
-    const imgs = (item.images || []).slice(0, 4);
+    const imgs = getPdfImages(item, 4);
     const suppliedLines = (td.supplied_with || '').split('\n').map((s) => s.trim()).filter(Boolean);
 
     return (
@@ -464,7 +468,7 @@ export default function CataloguePdfPreview({
 
   const renderTwoColumnCard = (item, idx) => {
     const td = item.template_data || {};
-    const imgs = (item.images || []).slice(0, 2);
+    const imgs = getPdfImages(item, 2);
     const suppliedLines = (td.supplied_with || '').split('\n').map((s) => s.trim()).filter(Boolean);
     return (
       <div key={item.id || idx} style={{ border: '1px solid #DCDCDC', borderTop: '2px solid #4A4A4A', padding: '10px', backgroundColor: '#FFF' }}>
@@ -500,7 +504,7 @@ export default function CataloguePdfPreview({
 
   const renderTallPullHandleItem = (item, idx) => {
     const td = item.template_data || {};
-    const imgs = (item.images || []).slice(0, 2);
+    const imgs = getPdfImages(item, 2);
     const suppliedLines = (td.supplied_with || '').split('\n').map((s) => s.trim()).filter(Boolean);
     return (
       <div key={item.id || idx} style={{ border: '1px solid #DCDCDC', borderTop: '2px solid #333', padding: '12px', backgroundColor: '#FFF' }}>
@@ -541,7 +545,7 @@ export default function CataloguePdfPreview({
   const renderFinishGalleryItem = (item, idx) => {
     const td = item.template_data || {};
     const variants = td.finish_variants || [];
-    const drawings = (item.images || []).slice(0, 3);
+    const drawings = getPdfImages(item, 3);
 
     return (
       <div key={item.id || idx} style={{ border: '1px solid #DCDCDC', borderTop: '2px solid #333', padding: '14px', backgroundColor: '#FFF', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -586,7 +590,8 @@ export default function CataloguePdfPreview({
   const renderHeroCatalogItem = (item, idx) => {
     const td = item.template_data || {};
     const variants = td.finish_variants || [];
-    const heroUrl = td.hero_image_url || item.images?.[0]?.url;
+    const pdfImgs = getPdfImages(item, 1);
+    const heroUrl = td.hero_image_url || pdfImgs[0]?.url || item.images?.[0]?.url;
 
     return (
       <div key={item.id || idx} style={{ border: '1px solid #DCDCDC', flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#FFF', overflow: 'hidden' }}>
