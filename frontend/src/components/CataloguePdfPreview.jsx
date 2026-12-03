@@ -114,8 +114,55 @@ function KeyValueBox({ specs = [], enClass = '', compact = false }) {
   );
 }
 
-// Maximum safe content height inside one A4 sheet (1123px - 72px padding - 96px header - 68px footer - safety buffer)
-const MAX_BODY_HEIGHT_PX = 868;
+/**
+ * Reusable bulleted Specification block so ALL 6 templates display item.specifications whenever entered
+ */
+function SpecBulletsBlock({ specifications = '', compact = false, showHeading = true }) {
+  const lines = (specifications || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!lines.length) return null;
+
+  return (
+    <div style={{ marginBottom: compact ? '5px' : '7px' }}>
+      {showHeading && (
+        <div
+          style={{
+            fontSize: '8.5px',
+            fontWeight: 700,
+            letterSpacing: '1.1px',
+            color: '#666666',
+            textTransform: 'uppercase',
+            marginBottom: '3px',
+            borderBottom: '1px solid #E5E5E5',
+            paddingBottom: '2px',
+          }}
+        >
+          SPECIFICATION
+        </div>
+      )}
+      <ul
+        style={{
+          margin: 0,
+          paddingLeft: '13px',
+          fontSize: compact ? '8.5px' : '9.6px',
+          lineHeight: compact ? 1.35 : 1.44,
+          color: '#2E2E2E',
+        }}
+      >
+        {lines.map((line, li) => (
+          <li key={li} style={{ marginBottom: '1px' }}>
+            {line}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// Maximum safe content height inside one A4 sheet (1123px - 72px padding - 96px header - 82px footer+footnote)
+const MAX_BODY_HEIGHT_PX = 852;
 
 /**
  * AASTRA A4 Architectural Catalogue Page Renderer & Multi-Page PDF Exporter
@@ -323,9 +370,8 @@ export default function CataloguePdfPreview({
     window.print();
   };
 
-  // ================= ITEM RENDERERS =================
+  // ================= ITEM RENDERERS (All user-entered specs rendered; footnote moved once to page footer) =================
   const renderStandardItem = (item, idx) => {
-    const specLines = (item.specifications || '').split('\n').map((l) => l.trim()).filter(Boolean);
     const imgs = (item.images || []).slice(0, 3);
     return (
       <div
@@ -339,15 +385,13 @@ export default function CataloguePdfPreview({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '14px', marginBottom: isCompact ? '8px' : '11px' }}>
           <div style={{ flex: '0 0 41%', minWidth: 0 }}>
-            <div style={{ fontSize: isCompact ? '11px' : '12px', fontWeight: 700, color: '#161616', marginBottom: '4px' }}>
+            <div style={{ fontSize: isCompact ? '11px' : '12px', fontWeight: 700, color: '#161616', marginBottom: '3px' }}>
               Model – {item.code}
             </div>
-            <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '1.2px', color: '#666', textTransform: 'uppercase', marginBottom: '4px', borderBottom: '1px solid #E5E5E5', paddingBottom: '2px' }}>
-              SPECIFICATION
-            </div>
-            <ul style={{ margin: 0, paddingLeft: '13px', fontSize: isCompact ? '9.2px' : '10px', lineHeight: isCompact ? 1.38 : 1.48, color: '#2E2E2E' }}>
-              {specLines.map((line, li) => <li key={li} style={{ marginBottom: '1.5px' }}>{line}</li>)}
-            </ul>
+            {item.subtitle && (
+              <div style={{ fontSize: '8.5px', color: '#666666', marginBottom: '4px' }}>{item.subtitle}</div>
+            )}
+            <SpecBulletsBlock specifications={item.specifications} compact={isCompact} />
           </div>
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '10px' }}>
             {imgs.map((imgObj, imIdx) => (
@@ -358,7 +402,6 @@ export default function CataloguePdfPreview({
           </div>
         </div>
         {item.spec_table && <div style={{ marginTop: '4px' }}><SpecTableView table={item.spec_table} mode="pdf" compact={isCompact} /></div>}
-        {item.footnote && <div style={{ marginTop: '5px', fontSize: '8px', fontStyle: 'italic', color: '#666' }}>{item.footnote}</div>}
       </div>
     );
   };
@@ -399,6 +442,7 @@ export default function CataloguePdfPreview({
 
           <div style={{ flex: 1, minWidth: 0 }}>
             <KeyValueBox specs={td.key_value_specs || []} enClass={td.en_class || ''} compact={isCompact} />
+            <SpecBulletsBlock specifications={item.specifications} compact />
             {suppliedLines.length > 0 && (
               <div style={{ fontSize: '8.4px', color: '#333', marginBottom: '4px' }}>
                 <div style={{ fontWeight: 700, marginBottom: '1px' }}>Supplied with:</div>
@@ -409,10 +453,11 @@ export default function CataloguePdfPreview({
         </div>
 
         {item.spec_table && <SpecTableView table={item.spec_table} mode="pdf" compact={isCompact} />}
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px', fontSize: '8px', color: '#666' }}>
-          <span style={{ fontStyle: 'italic' }}>{item.footnote}</span>
-          {td.packing_note && <span style={{ fontWeight: 600 }}>{td.packing_note}</span>}
-        </div>
+        {td.packing_note && (
+          <div style={{ marginTop: '4px', fontSize: '8px', fontWeight: 600, color: '#555', textAlign: 'right' }}>
+            {td.packing_note}
+          </div>
+        )}
       </div>
     );
   };
@@ -423,10 +468,11 @@ export default function CataloguePdfPreview({
     const suppliedLines = (td.supplied_with || '').split('\n').map((s) => s.trim()).filter(Boolean);
     return (
       <div key={item.id || idx} style={{ border: '1px solid #DCDCDC', borderTop: '2px solid #4A4A4A', padding: '10px', backgroundColor: '#FFF' }}>
-        <div style={{ fontSize: '11px', fontWeight: 700, color: '#161616', marginBottom: '4px', fontFamily: 'Montserrat, Inter, Arial, sans-serif' }}>
+        <div style={{ fontSize: '11px', fontWeight: 700, color: '#161616', marginBottom: '2px', fontFamily: 'Montserrat, Inter, Arial, sans-serif' }}>
           {item.name}
         </div>
-        <div style={{ fontSize: '9px', fontWeight: 600, color: '#666', marginBottom: '6px' }}>Model – {item.code}</div>
+        <div style={{ fontSize: '9px', fontWeight: 600, color: '#666', marginBottom: '4px' }}>Model – {item.code}</div>
+        {item.subtitle && <div style={{ fontSize: '8px', color: '#777', marginBottom: '5px' }}>{item.subtitle}</div>}
         <BadgesStrip badges={td.badges} accentColor={accentColor} />
         <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
           {imgs.map((im, i) => (
@@ -436,12 +482,18 @@ export default function CataloguePdfPreview({
           ))}
         </div>
         <KeyValueBox specs={td.key_value_specs || []} enClass={td.en_class || ''} compact />
+        <SpecBulletsBlock specifications={item.specifications} compact />
         {suppliedLines.length > 0 && (
           <div style={{ fontSize: '8px', color: '#333', marginBottom: '6px' }}>
             <strong>Supplied with:</strong> {suppliedLines.join(', ')}
           </div>
         )}
         {item.spec_table && <SpecTableView table={item.spec_table} mode="pdf" compact />}
+        {td.packing_note && (
+          <div style={{ marginTop: '4px', fontSize: '7.6px', fontWeight: 600, color: '#555', textAlign: 'right' }}>
+            {td.packing_note}
+          </div>
+        )}
       </div>
     );
   };
@@ -449,6 +501,7 @@ export default function CataloguePdfPreview({
   const renderTallPullHandleItem = (item, idx) => {
     const td = item.template_data || {};
     const imgs = (item.images || []).slice(0, 2);
+    const suppliedLines = (td.supplied_with || '').split('\n').map((s) => s.trim()).filter(Boolean);
     return (
       <div key={item.id || idx} style={{ border: '1px solid #DCDCDC', borderTop: '2px solid #333', padding: '12px', backgroundColor: '#FFF' }}>
         <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
@@ -466,10 +519,19 @@ export default function CataloguePdfPreview({
           </div>
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '10.5px', fontWeight: 600, color: '#444', marginBottom: '6px' }}>{item.name}</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+              <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#222' }}>{item.name}</div>
+              <BadgesStrip badges={td.badges} accentColor={accentColor} />
+            </div>
+            {item.subtitle && <div style={{ fontSize: '8.4px', color: '#666', marginBottom: '5px' }}>{item.subtitle}</div>}
             <KeyValueBox specs={td.key_value_specs || []} compact />
+            <SpecBulletsBlock specifications={item.specifications} compact />
+            {suppliedLines.length > 0 && (
+              <div style={{ fontSize: '8.2px', color: '#333', marginBottom: '5px' }}>
+                <strong>Supplied with:</strong> {suppliedLines.join(', ')}
+              </div>
+            )}
             {item.spec_table && <SpecTableView table={item.spec_table} mode="pdf" compact />}
-            {item.footnote && <div style={{ marginTop: '4px', fontSize: '7.8px', fontStyle: 'italic', color: '#666' }}>{item.footnote}</div>}
           </div>
         </div>
       </div>
@@ -480,7 +542,6 @@ export default function CataloguePdfPreview({
     const td = item.template_data || {};
     const variants = td.finish_variants || [];
     const drawings = (item.images || []).slice(0, 3);
-    const specLines = (item.specifications || '').split('\n').map((s) => s.trim()).filter(Boolean);
 
     return (
       <div key={item.id || idx} style={{ border: '1px solid #DCDCDC', borderTop: '2px solid #333', padding: '14px', backgroundColor: '#FFF', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -489,6 +550,7 @@ export default function CataloguePdfPreview({
             <div style={{ fontSize: '20px', fontWeight: 700, color: '#161616', fontFamily: 'Montserrat, Inter, Arial, sans-serif', letterSpacing: '0.5px' }}>
               {item.name}
             </div>
+            {item.subtitle && <div style={{ fontSize: '8.8px', color: '#666', marginTop: '-4px' }}>{item.subtitle}</div>}
             <div style={{ display: 'grid', gridTemplateColumns: variants.length > 4 ? '1fr 1fr' : '1fr', gap: '8px' }}>
               {variants.map((fv, vi) => (
                 <div key={vi} style={{ borderBottom: '1px solid #EEEEEE', paddingBottom: '4px' }}>
@@ -505,10 +567,8 @@ export default function CataloguePdfPreview({
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' }}>
             <div>
               <div style={{ fontSize: '11px', fontWeight: 700, color: '#161616', marginBottom: '4px' }}>Model – {item.code}</div>
-              {specLines.map((l, li) => (
-                <div key={li} style={{ fontSize: '9px', color: '#444', lineHeight: 1.45 }}>{l}</div>
-              ))}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
+              <SpecBulletsBlock specifications={item.specifications} compact />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
                 {drawings.map((d, di) => (
                   <div key={di} style={{ height: '104px', border: '1px solid #ECECEC', padding: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <img src={resolveAssetUrl(d.url)} alt="" crossOrigin="anonymous" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
@@ -532,7 +592,7 @@ export default function CataloguePdfPreview({
       <div key={item.id || idx} style={{ border: '1px solid #DCDCDC', flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#FFF', overflow: 'hidden' }}>
         <div
           style={{
-            height: '360px',
+            height: '310px',
             backgroundColor: '#8D9094',
             position: 'relative',
             display: 'flex',
@@ -545,32 +605,32 @@ export default function CataloguePdfPreview({
           {heroUrl && (
             <img src={resolveAssetUrl(heroUrl)} alt={item.name} crossOrigin="anonymous" style={{ maxWidth: '88%', maxHeight: '88%', objectFit: 'contain' }} />
           )}
-          <div style={{ position: 'absolute', left: '24px', bottom: '20px', color: '#FFFFFF' }}>
-            <div style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '1.5px', fontFamily: 'Montserrat, Inter, Arial, sans-serif', textShadow: '0 1px 4px rgba(0,0,0,0.35)' }}>
+          <div style={{ position: 'absolute', left: '24px', bottom: '18px', color: '#FFFFFF' }}>
+            <div style={{ fontSize: '21px', fontWeight: 700, letterSpacing: '1.5px', fontFamily: 'Montserrat, Inter, Arial, sans-serif', textShadow: '0 1px 4px rgba(0,0,0,0.35)' }}>
               {item.name.toUpperCase()}
             </div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#F5E6B3', letterSpacing: '1px', fontFamily: 'Montserrat, Inter, Arial, sans-serif' }}>
-              {item.code}
+            <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#F5E6B3', letterSpacing: '1px', fontFamily: 'Montserrat, Inter, Arial, sans-serif' }}>
+              {item.code}{item.subtitle ? ` — ${item.subtitle}` : ''}
             </div>
           </div>
         </div>
 
-        <div style={{ flex: 1, padding: '16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px' }}>
+        <div style={{ flex: 1, padding: '14px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' }}>
+          <SpecBulletsBlock specifications={item.specifications} compact />
           {variants.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
               {variants.slice(0, 6).map((fv, vi) => (
-                <div key={vi} style={{ textAlign: 'center', borderBottom: '1px solid #ECECEC', paddingBottom: '6px' }}>
-                  <div style={{ height: '74px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div key={vi} style={{ textAlign: 'center', borderBottom: '1px solid #ECECEC', paddingBottom: '5px' }}>
+                  <div style={{ height: '68px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <img src={resolveAssetUrl(fv.image_url)} alt={fv.name} crossOrigin="anonymous" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                   </div>
-                  <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#161616', marginTop: '4px' }}>{fv.code}</div>
+                  <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#161616', marginTop: '3px' }}>{fv.code}</div>
                   <div style={{ fontSize: '8px', color: '#666' }}>{fv.name}</div>
                 </div>
               ))}
             </div>
           )}
           {item.spec_table && <SpecTableView table={item.spec_table} mode="pdf" compact />}
-          {item.footnote && <div style={{ fontSize: '8px', fontStyle: 'italic', color: '#666' }}>{item.footnote}</div>}
         </div>
       </div>
     );
@@ -762,8 +822,26 @@ export default function CataloguePdfPreview({
                   )}
                 </div>
 
-                {/* ================= FOOTER ================= */}
-                <div style={{ marginTop: '12px' }}>
+                {/* ================= FOOTER (Page-level MOQ Footnote Once Near Footer) ================= */}
+                <div style={{ marginTop: '8px' }}>
+                  {(() => {
+                    const pageFootnote =
+                      chunkItems.find((it) => it?.footnote && it.footnote.trim())?.footnote ||
+                      '"Special finishes & sizes available upon request subject to minimum order quantity"';
+                    return (
+                      <div
+                        style={{
+                          fontSize: '7.8px',
+                          fontStyle: 'italic',
+                          color: '#555555',
+                          marginBottom: '5px',
+                          textAlign: 'left',
+                        }}
+                      >
+                        {pageFootnote}
+                      </div>
+                    );
+                  })()}
                   <div style={{ borderTop: '1.5px solid #2C2C2C', paddingTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
                     {(() => {
                       const pw = Math.max(116, currentPageCode.length * 11.5 + 36);
