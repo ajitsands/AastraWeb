@@ -861,10 +861,9 @@ export default function CataloguePdfPreview({
                       );
                     })()}
 
-                    <div style={{ flex: 1, textAlign: 'center', fontSize: '7.6px', lineHeight: 1.45, color: '#555555', fontFamily: 'Inter, Arial, sans-serif' }}>
+                    <div style={{ flex: 1, textAlign: 'center', fontSize: '8.2px', lineHeight: 1.5, color: '#555555', fontFamily: 'Inter, Arial, sans-serif' }}>
                       <div style={{ fontWeight: 700, color: '#222222', letterSpacing: '0.5px' }}>AASTRA Architectural Hardware</div>
-                      <div>33 Dunstable Road, Houghton Regis, Dunstable, LU5 5DB, UK</div>
-                      <div>Direct: +44 7435 620033 · Email: business@aastra.uk</div>
+                      <div>Email: business@aastra.uk</div>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
